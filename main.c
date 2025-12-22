@@ -7,20 +7,22 @@
 #define TRUE            1==1
 #define FALSE           !TRUE
 
-typedef struct equation_split {
-    int values[SIZE_V]; //Stores the values which are in the equation
-    unsigned int counterV;
-    char operators[SIZE_V]; //Stores the operators found in the equation
-    unsigned int counterO;
-    int answer; //Stores the current sum/product/quotient/difference
-} e_split;
+float parseTerm();
+float parseTerm();
+float parseNumber();
+float parseFactor();
+void skipWhiteSpaces();
+float parseExpression();
+int whichOperator(char operator);
+float stepCalculation(float a, float b, char op);
 
-typedef enum {
-    TOKEN_NUMBER,
-    TOKEN_OPERATOR,
-    TOKEN_RPAREN,
-    TOKEN_LPAREN
-} TokenType;
+const char *input;
+const char **input_head_ptr;
+
+void skipWhiteSpaces()
+{
+    while(*input == ' ') {  input++;  }
+}
 
 //Returns an integer value for which operator is used
 int whichOperator(char operator)
@@ -39,13 +41,12 @@ int whichOperator(char operator)
     }
     return -1;
 }
-
+    
 //Returns the calculation between two values
 //Must be given an integer value to recognize which operator to use
 float stepCalculation(float a, float b, char op)
 {
     int operator = whichOperator(op);
-    printf("%d\n", operator);
     switch (operator)  {
         case 1:
             return a+b;
@@ -63,43 +64,87 @@ float stepCalculation(float a, float b, char op)
     return -1.0;
 }
 
-//Splits operators from values in the equation given
-e_split sortEquation(char e_input[SIZE_E])
+float parseNumber()
 {
-    e_split equation;
-    equation.counterO = 0;
-    equation.counterV = 0;
-    int num = 0;
+    skipWhiteSpaces();
+    float value = 0;
 
-    int counter = 0;    //Itterates through the array
-    int building_number = FALSE;    //Checks to see if array is building a number
+    if(!isdigit((unsigned char)*input)) {
+        printf("Expected Number! Got %c at %p\n", *input, input);
+        return -101;
+    }
 
-    while(e_input[counter] != '\0') {
-        //Builds the number
-        if(isdigit((unsigned char)e_input[counter]) == TRUE) {
-            building_number = TRUE;
-            num = num * 10 + (int)(e_input[counter] - 48);  //Follow the logic yourself
+    while(isdigit((unsigned char)(*input))) {
+        value = value * 10 + (*input - '0');
+        input++;
+    }
+    return value;
+}
+
+float parseFactor()
+{
+    skipWhiteSpaces();
+
+    if(*input == '-') {
+        input++;
+        return -1 * parseFactor();
+    }
+
+    if(*input == '(') {
+        input++;
+        float value = parseExpression();
+        skipWhiteSpaces();
+
+        if(*input != ')') {
+            printf("Missing closing parenthesis!");
         }
         else {
-            if(building_number) {
-                equation.values[equation.counterV++] = num; //Puts number in value array
-                building_number = FALSE;
-                num = 0;
-            }
-            if(whichOperator(e_input[counter]) != 0) {
-                equation.operators[equation.counterO] = e_input[counter];   //Puts operator in operator array
-                equation.counterO++;
-            }
-        }   
-        counter++;     
+            input++;
+        }
+        return value;
     }
 
-    //If last input in a value
-    if (building_number) {
-        equation.values[equation.counterV++] = num;
-    }
+    return parseNumber();
+}
 
-    return equation;
+float parseTerm()
+{
+    float value = parseFactor();
+
+    while(TRUE) {
+        skipWhiteSpaces();
+
+        if(*input == '*' || *input == 'd') {
+            char op = *input;
+            input++;
+            float rhs = parseFactor();
+            value = stepCalculation(value, rhs, op);
+        }
+        else {
+            break;
+        }
+    }
+    return value;
+}
+
+float parseExpression()
+{
+    float value = parseTerm();
+
+    while(TRUE) {
+        skipWhiteSpaces();
+
+        if(*input == '+' || *input == '-') {
+            char op = *input;
+            input++;
+            float rhs = parseTerm();
+            value = stepCalculation(value, rhs, op);
+        }
+        else {
+            break;
+        }
+    }
+    return value;
 }
 
 int main(void)
@@ -107,11 +152,15 @@ int main(void)
     printf("\t\t(+/-/*/d (for division) DO NOT USE SPACE)\n");
 
     char equation_input[SIZE_E];
-    
-    printf("Input equation: ");
-    scanf("%s", &equation_input);
 
-    sortEquation(equation_input);
-    
+    printf("Input equation: ");
+    scanf("%255s", equation_input);
+
+    input = equation_input;
+    input_head_ptr = &input;
+
+    float result = parseExpression();
+
+    printf("Answer: %.2f\n", result);
     return 0;
 }
